@@ -1,9 +1,20 @@
 import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
 
 const HAND_LANDMARK_DOTS_DISPLAY_COLOUR = "red";
-// const HAND_LANDMARK_DOTS_CONNECTIONS_DISPLAY_COLOUR = "green";
-const HAND_LANDMARK_DOTS_RADIUS_SCALING_FACTOR = 20;
+const HAND_LANDMARK_DOTS_MIN_RADIUS = 2;
 const HAND_LANDMARK_DOTS_MAX_RADIUS = 8;
+const HAND_LANDMARK_DOTS_CONNECTIONS_DISPLAY_COLOUR = "lightgreen";
+const HAND_LANDMARK_DORTS_CONNECTIONS_LINE_WIDTH = 1;
+
+const HAND_LANDMARK_CONNECTION_INDICES = [
+	[0, 1], [1, 2], [2, 3], [3, 4], // thumb
+	[0, 5], [5, 6], [6, 7], [7, 8], // index finger
+	[9, 10], [10, 11], [11, 12], // middle finger
+	[13, 14], [14, 15], [15, 16], // ring finger
+	[0, 17], [17, 18], [18, 19], [19, 20], // pinky
+
+	[5, 9], [9, 13], [13, 17], // palm base connections
+];
 
 const videoElement = document.getElementById("webcam-video-stream");
 const whiteboardCanvasElement = document.getElementById("whiteboard-canvas");
@@ -34,16 +45,74 @@ function isXFingerRaised(handLandmarks, finger) {
 	}
 }
 
-function landmarkToCanvasCoords(landmark, canvasWidth, canvasHeight) {
+function landmarkToCanvasCoords(landmark, canvasElement) {
 	return [
-		landmark.x * canvasWidth,
-		landmark.y * canvasHeight,
+		landmark.x * canvasElement.width,
+		landmark.y * canvasElement.height,
 	];
 }
 
-/** turns any number into a value between 0 and 1 */
-function sigmoid(x) {
-	return Math.exp(x) / (1 + Math.exp(x));
+function drawLandMarkDots(landmarks, canvasElement) {
+	const ctx = canvasElement.getContext("2d");
+	for (const hand of landmarks) {
+		// when the landmark is closer to the camera than the wrist is, z will be negative
+		// when the landmark is farther from the camera than the wrist is, z will be positive
+		// we invert the z values so that landmarks closer to the camera can be rendered as thicker dots
+		const zCoords = hand.map((landmark) => -landmark.z);
+
+		// sort in ascending order
+		zCoords.sort((a, b) => a - b);
+
+		const zMin = zCoords[0];
+		const zMax = zCoords.at(-1);
+		const zRange = zMax - zMin;
+
+		for (const landmark of hand) {
+			const [x, y] = landmarkToCanvasCoords(landmark, canvasElement);
+
+			ctx.fillStyle = HAND_LANDMARK_DOTS_DISPLAY_COLOUR;
+			ctx.beginPath();
+
+			// convert the range from zMin to zMax into a range from 0 to 1
+			// but first invert the z value to be consistent with zCoords
+			const normalisedZ = (-landmark.z - zMin) / zRange;
+			const handLandMarkDotsRadiusRange = HAND_LANDMARK_DOTS_MAX_RADIUS - HAND_LANDMARK_DOTS_MIN_RADIUS;
+			const dotRadius = HAND_LANDMARK_DOTS_MIN_RADIUS + normalisedZ * handLandMarkDotsRadiusRange;
+
+			ctx.arc(x, y, dotRadius, 0, 2 * Math.PI);
+			ctx.fill();
+		}
+	}
+}
+
+function drawLineBetweenPoints(ctx, colour, lineWidth, x1, y1, x2, y2) {
+	ctx.strokeStyle = colour;
+	ctx.lineWidth = lineWidth;
+
+	ctx.beginPath();
+	ctx.moveTo(x1, y1);
+	ctx.lineTo(x2, y2);
+	ctx.stroke();
+}
+
+function drawLandMarkConnections(landmarks, canvasElement) {
+	const ctx = canvasElement.getContext("2d");
+
+	for (const hand of landmarks) {
+		const canvasCoords = hand.map((landmark) => landmarkToCanvasCoords(landmark, canvasElement));
+
+		for (const [startIndex, endIndex] of HAND_LANDMARK_CONNECTION_INDICES) {
+			drawLineBetweenPoints(
+				ctx,
+				HAND_LANDMARK_DOTS_CONNECTIONS_DISPLAY_COLOUR,
+				HAND_LANDMARK_DORTS_CONNECTIONS_LINE_WIDTH,
+				canvasCoords[startIndex][0],
+				canvasCoords[startIndex][1],
+				canvasCoords[endIndex][0],
+				canvasCoords[endIndex][1],
+			);
+		}
+	}
 }
 
 (async () => {
@@ -77,24 +146,8 @@ async function doWebcamLoop() {
 	fingerLandmarksCtx.clearRect(0, 0, fingerLandmarksCanvasElement.width, fingerLandmarksCanvasElement.height);
 
 	if (result.handedness.length > 0) {
-		for (const hand of result.landmarks) {
-			for (const landmarks of hand) {
-				const [x, y] = landmarkToCanvasCoords(
-					landmarks,
-					fingerLandmarksCanvasElement.width,
-					fingerLandmarksCanvasElement.height,
-				);
-				fingerLandmarksCtx.fillStyle = HAND_LANDMARK_DOTS_DISPLAY_COLOUR;
-				fingerLandmarksCtx.beginPath();
-
-				// when the landmark is closer to the camera than the wrist is, z will be negative
-				// when the landmark is farther from the camera than the wrist is, z will be positive
-				const normalisedZ = sigmoid(-landmarks.z * HAND_LANDMARK_DOTS_RADIUS_SCALING_FACTOR);
-				const dotRadius = normalisedZ * HAND_LANDMARK_DOTS_MAX_RADIUS;
-				fingerLandmarksCtx.arc(x, y, dotRadius, 0, 2 * Math.PI);
-				fingerLandmarksCtx.fill();
-			}
-		}
+		drawLandMarkConnections(result.landmarks, fingerLandmarksCanvasElement);
+		drawLandMarkDots(result.landmarks, fingerLandmarksCanvasElement);
 
 		const rightHand = findHandType(result.handedness, "Right");
 		const leftHand = findHandType(result.handedness, "Left");
