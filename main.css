@@ -5,7 +5,7 @@ html, body {
 	text-align: center;
 	display: grid;
 }
-#webcam-video-stream, #canvas {
+.superimposed {
 	grid-column: 1;
 	grid-row: 1;
 	height: 100vh;

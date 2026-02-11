@@ -1,8 +1,15 @@
 import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
 
+const HAND_LANDMARK_DOTS_DISPLAY_COLOUR = "red";
+// const HAND_LANDMARK_DOTS_CONNECTIONS_DISPLAY_COLOUR = "green";
+const HAND_LANDMARK_DOTS_RADIUS_SCALING_FACTOR = 20;
+const HAND_LANDMARK_DOTS_MAX_RADIUS = 8;
+
 const videoElement = document.getElementById("webcam-video-stream");
-const canvasElement = document.getElementById("canvas");
-const ctx = canvasElement.getContext("2d");
+const whiteboardCanvasElement = document.getElementById("whiteboard-canvas");
+const whiteboardCtx = whiteboardCanvasElement.getContext("2d");
+const fingerLandmarksCanvasElement = document.getElementById("finger-landmarks-canvas");
+const fingerLandmarksCtx = fingerLandmarksCanvasElement.getContext("2d");
 const debugDisplay = document.getElementById("debug-display");
 
 function findHandType(handedness, handType) {
@@ -25,6 +32,18 @@ function isXFingerRaised(handLandmarks, finger) {
 	default:
 		return TypeError("Invalid finger type");
 	}
+}
+
+function landmarkToCanvasCoords(landmark, canvasWidth, canvasHeight) {
+	return [
+		landmark.x * canvasWidth,
+		landmark.y * canvasHeight,
+	];
+}
+
+/** turns any number into a value between 0 and 1 */
+function sigmoid(x) {
+	return Math.exp(x) / (1 + Math.exp(x));
 }
 
 (async () => {
@@ -55,7 +74,28 @@ let leftHandEraseGestureFrames = 0;
 async function doWebcamLoop() {
 	const result = handLandmarker.detectForVideo(videoElement, performance.now());
 
+	fingerLandmarksCtx.clearRect(0, 0, fingerLandmarksCanvasElement.width, fingerLandmarksCanvasElement.height);
+
 	if (result.handedness.length > 0) {
+		for (const hand of result.landmarks) {
+			for (const landmarks of hand) {
+				const [x, y] = landmarkToCanvasCoords(
+					landmarks,
+					fingerLandmarksCanvasElement.width,
+					fingerLandmarksCanvasElement.height,
+				);
+				fingerLandmarksCtx.fillStyle = HAND_LANDMARK_DOTS_DISPLAY_COLOUR;
+				fingerLandmarksCtx.beginPath();
+
+				// when the landmark is closer to the camera than the wrist is, z will be negative
+				// when the landmark is farther from the camera than the wrist is, z will be positive
+				const normalisedZ = sigmoid(-landmarks.z * HAND_LANDMARK_DOTS_RADIUS_SCALING_FACTOR);
+				const dotRadius = normalisedZ * HAND_LANDMARK_DOTS_MAX_RADIUS;
+				fingerLandmarksCtx.arc(x, y, dotRadius, 0, 2 * Math.PI);
+				fingerLandmarksCtx.fill();
+			}
+		}
+
 		const rightHand = findHandType(result.handedness, "Right");
 		const leftHand = findHandType(result.handedness, "Left");
 
@@ -70,17 +110,20 @@ async function doWebcamLoop() {
 				debugDisplay.innerText = JSON.stringify(result);
 
 				// the coordinates in result.landmarks have been normalised to between 0 and 1
-				const x = indexFingerCoords.x * canvasElement.width;
-				const y = indexFingerCoords.y * canvasElement.height;
+				const [x, y] = landmarkToCanvasCoords(
+					indexFingerCoords,
+					whiteboardCanvasElement.width,
+					whiteboardCanvasElement.height,
+				);
 
 				if (!lastX) lastX = x;
 				if (!lastY) lastY = y;
 
-				ctx.beginPath();
-				ctx.moveTo(lastX, lastY);
-				ctx.lineTo(x, y);
-				ctx.lineWidth = 5;
-				ctx.stroke();
+				whiteboardCtx.beginPath();
+				whiteboardCtx.moveTo(lastX, lastY);
+				whiteboardCtx.lineTo(x, y);
+				whiteboardCtx.lineWidth = 5;
+				whiteboardCtx.stroke();
 
 				lastX = x;
 				lastY = y;
@@ -100,7 +143,7 @@ async function doWebcamLoop() {
 			) {
 				leftHandEraseGestureFrames += 1;
 				if (leftHandEraseGestureFrames > 8) {
-					ctx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+					whiteboardCtx.clearRect(0, 0, whiteboardCanvasElement.width, whiteboardCanvasElement.height);
 					leftHandEraseGestureFrames = 0;
 				}
 			}
@@ -111,8 +154,12 @@ async function doWebcamLoop() {
 }
 
 videoElement.addEventListener("loadeddata", () => {
-	canvasElement.width = videoElement.videoWidth;
-	canvasElement.height = videoElement.videoHeight;
+	whiteboardCanvasElement.width = videoElement.videoWidth;
+	whiteboardCanvasElement.height = videoElement.videoHeight;
+
+	fingerLandmarksCanvasElement.width = videoElement.videoWidth;
+	fingerLandmarksCanvasElement.height = videoElement.videoHeight;
+
 	doWebcamLoop();
 });
 })();
