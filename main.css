@@ -5,11 +5,16 @@ html, body {
 	text-align: center;
 	display: grid;
 }
+video {
+	visibility: hidden;
+}
 .superimposed {
 	grid-column: 1;
 	grid-row: 1;
 	height: 100vh;
 	transform: scaleX(-1);
+	border: 2px solid black;
+	box-sizing: border-box;
 }
 #debug-display {
 	font-family: monospace;
