@@ -1,9 +1,12 @@
-html, body {
+body {
 	margin: 0;
 	padding: 0;
-	/* overflow: hidden; */
-	text-align: center;
-	display: grid;
+	display: flex;
+	justify-content: space-evenly;
+	align-items: center;
+	height: 100vh;
+
+	font-family: monospace;
 }
 video {
 	visibility: hidden;
@@ -11,13 +14,22 @@ video {
 .superimposed {
 	grid-column: 1;
 	grid-row: 1;
-	height: 100vh;
+	height: 85vh;
 	transform: scaleX(-1);
-	border: 2px solid black;
 	box-sizing: border-box;
 }
-#debug-display {
-	font-family: monospace;
-	grid-column: 2;
-	grid-row: 1;
+#video-container {
+	display: grid;
+	width: fit-content;
+	height: fit-content;
+	box-sizing: border-box;
+	border: 1vh solid black;
+}
+
+#debug-container {
+	height: 90vh;
+}
+#debug-information-list {
+	/* list-style: none; */
+	padding: 0;
 }

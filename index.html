@@ -11,8 +11,15 @@
 	<script src="main.js" type="module" defer></script>
 </head>
 <body>
-	<video id="webcam-video-stream" class="superimposed"></video>
-	<canvas id="whiteboard-canvas" class="superimposed"></canvas>
-	<canvas id="finger-landmarks-canvas" class="superimposed"></canvas>
+	<div id="debug-container">
+		<h2>Debug information</h2>
+		<ul id="debug-information-list">
+		</ul>
+	</div>
+	<div id="video-container">
+		<video id="webcam-video-stream" class="superimposed"></video>
+		<canvas id="whiteboard-canvas" class="superimposed"></canvas>
+		<canvas id="finger-landmarks-canvas" class="superimposed"></canvas>
+	</div>
 </body>
 </html>
