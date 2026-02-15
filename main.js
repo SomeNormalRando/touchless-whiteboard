@@ -85,7 +85,7 @@ async function doWebcamLoop(now) {
 				whiteboardCtx.moveTo(lastX, lastY);
 				whiteboardCtx.lineTo(x, y);
 				whiteboardCtx.lineWidth = 5;
-				whiteboardCtx.stroke();
+				// whiteboardCtx.stroke();
 
 				lastX = x;
 				lastY = y;

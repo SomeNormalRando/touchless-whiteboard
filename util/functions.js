@@ -4,7 +4,7 @@ export function normaliseRangeToRange(value, oldMin, oldMax, newMin, newMax) {
 	return (((value - oldMin) * newRange) / oldRange) + newMin;
 }
 
-export function distanceBetweenPoints(x1, y1, x2, y2) {
+export function distanceBetweenPoints2D(x1, y1, x2, y2) {
 	return Math.hypot(x2 - x1, y2 - y1);
 }
 
@@ -13,9 +13,9 @@ export function distanceBetweenPoints3D(x1, y1, z1, x2, y2, z2) {
 }
 
 export function angleBetweenThreePoints(pointB, pointWithAngle, pointC) {
-	const AB = distanceBetweenPoints(pointWithAngle.x, pointWithAngle.y, pointB.x, pointB.y);
-	const AC = distanceBetweenPoints(pointWithAngle.x, pointWithAngle.y, pointC.x, pointC.y);
-	const BC = distanceBetweenPoints(pointB.x, pointB.y, pointC.x, pointC.y);
+	const AB = distanceBetweenPoints2D(pointWithAngle.x, pointWithAngle.y, pointB.x, pointB.y);
+	const AC = distanceBetweenPoints2D(pointWithAngle.x, pointWithAngle.y, pointC.x, pointC.y);
+	const BC = distanceBetweenPoints2D(pointB.x, pointB.y, pointC.x, pointC.y);
 
 	// cosine rule
 	return Math.acos((AB ** 2 + AC ** 2 - BC ** 2) / (2 * AB * AC));
